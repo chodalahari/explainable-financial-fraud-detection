@@ -1,0 +1,26 @@
+# Python environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Sensitive files
+.env
+.env.*
+
+# Dataset files (avoid uploading large datasets)
+data/*.csv
+data/*.zip
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/

@@ -17,6 +17,7 @@ __pycache__/
 # Dataset files (avoid uploading large datasets)
 data/*.csv
 data/*.zip
+!data/creditcard.csv.zip
 
 # OS files
 .DS_Store

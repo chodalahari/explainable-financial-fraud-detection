@@ -1,11 +1,12 @@
 """
 AegisWall — Financial Fraud & Anomaly Detection Dashboard
-Styled with bright red accents, a soft neutral canvas, and crisp white cards.
+Restyled onto the "Orbit" dark, orange-accented fintech UI system.
 All streaming / scoring / SHAP logic preserved exactly from the previous UI.
 
 Run with: streamlit run app.py
-(Ship the accompanying .streamlit/config.toml alongside this file so the
-dashboard theme and interactive controls use the same red accent.)
+(Ship the accompanying .streamlit/config.toml alongside this file — it sets
+the app's primaryColor to orange so sliders/buttons/etc. use the theme
+instead of Streamlit's default purple.)
 """
 
 import joblib
@@ -24,50 +25,79 @@ st.set_page_config(
     page_title="AegisWall · Dashboard",
     page_icon=None,
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="locked",
 )
 
 # ----------------------------------------------------------------------------
-# DESIGN TOKENS
+# DESIGN TOKENS  (Orbit system)
 # ----------------------------------------------------------------------------
-BG          = "#F4F4F6"
-SURFACE     = "#FFFFFF"
-SURFACE_ALT = "#F7F7F9"
-BORDER      = "#E5E5EA"
-ACCENT      = "#F43D3D"
-ACCENT_SOFT = "#FF7777"
-TEXT        = "#242428"
-SUBTEXT     = "#73737B"
-GREEN       = "#25845C"
-RED         = "#C83232"
-BLUE        = "#5578B8"
-YELLOW      = "#B98126"
+BG          = "#0A0A0C"
+SURFACE     = "#151517"
+SURFACE_ALT = "#1C1C1F"
+BORDER      = "#2A2A2E"
+ORANGE      = "#FF5A1F"
+ORANGE_SOFT = "#FF8A50"
+TEXT        = "#F2F2F4"
+SUBTEXT     = "#8B8B93"
+GREEN       = "#3ED598"
+RED         = "#F76A6A"
+BLUE        = "#5B8DEF"
+YELLOW      = "#F5B84F"
 
 RISK_THRESHOLD = 0.5
 STREAM_INTERLEAVE_GAP = 150  # inserts one fraud case roughly every N legit transactions
+
+# ----------------------------------------------------------------------------
+# ICONS (inline SVG — stroke based, no emoji, matches Orbit reference)
+# ----------------------------------------------------------------------------
+ICONS = {
+    "grid": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+    "activity": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+    "target": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
+    "alert": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    "shield": '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3 6v6c0 5.25 3.75 9.75 9 11 5.25-1.25 9-5.75 9-11V6z"/></svg>',
+    "shield-line": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/></svg>',
+    "file": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    "sliders": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    "bolt": '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h7l-1 8 11-14h-7z"/></svg>',
+    "search": '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    "bell": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    "refresh": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+    "up": '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>',
+    "arrow": '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+    "dots": '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    "eye": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    "database": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
+}
+
+
+def icon(name, color="currentColor"):
+    return ICONS.get(name, "").replace("currentColor", color)
+
 
 # ----------------------------------------------------------------------------
 # GLOBAL CSS
 # ----------------------------------------------------------------------------
 st.markdown(f"""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
 html, body, [class*="css"] {{
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', sans-serif;
 }}
 
-/* Keep Streamlit's header mounted so its native sidebar toggle stays visible. */
+/* Keep Streamlit's header mounted. The sidebar is locked open via
+   st.set_page_config(), so we do not need fragile DOM selectors or JS
+   workarounds for the collapse/reopen control. */
 #MainMenu, footer {{ visibility: hidden; }}
-[data-testid="stAppDeployButton"],
-[data-testid="stToolbar"] button[aria-label="Main menu"] {{ display: none !important; }}
+[data-testid="stToolbar"] {{ display: none; }}
 [data-testid="stDecoration"] {{ display: none; }}
-[data-testid="stSidebarCollapseButton"],
-[data-testid="stSidebarCollapseButton"] button {{ visibility: visible !important; opacity: 1 !important; }}
 
 header {{
     background: transparent !important;
 }}
 
-/* Sidebar starts open and remains collapsible through Streamlit's native toggle. */
+/* Sidebar is intentionally locked open. Streamlit 1.61+ handles this natively. */
 
 .stApp {{
     background: {BG};
@@ -81,11 +111,11 @@ header {{
 
 /* ---------- Sidebar ---------- */
 [data-testid="stSidebar"] {{
-    background: #EFEFF2;
-    border-right: 1px solid #E1E1E6;
+    background: {SURFACE};
+    border-right: 1px solid {BORDER};
 }}
 [data-testid="stSidebar"] > div:first-child {{
-    padding: 1.4rem 1rem;
+    padding: 1.6rem 1.1rem;
 }}
 
 /* ---------- Scrollbar ---------- */
@@ -99,23 +129,32 @@ header {{
     color: {SUBTEXT}; font-weight: 600; margin-bottom: 6px;
 }}
 .display-num {{
-    font-family: inherit;
+    font-family: 'Space Grotesk', sans-serif;
     font-weight: 700; letter-spacing: -0.02em;
 }}
 
 /* ---------- Brand ---------- */
 .brand {{
-    padding: 4px 4px 22px 4px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 4px 4px 16px 4px;
+}}
+.brand-mark {{
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(140deg, {ORANGE}, {ORANGE_SOFT});
+    display: flex; align-items: center; justify-content: center;
+    color: #100701; box-shadow: 0 4px 14px rgba(255,90,31,.35);
+    flex-shrink: 0;
 }}
 .brand-name {{
-    font-weight: 700;
-    font-size: 17px; color: {TEXT}; letter-spacing: -0.02em;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+    font-size: 18px; color: {TEXT}; letter-spacing: -0.01em;
 }}
+.brand-sub {{ font-size: 11px; color: {SUBTEXT}; margin-top: -2px; }}
 
 /* ---------- Nav (real st.button-based, restyled) ---------- */
 .nav-section-label {{
-    font-size: 10px; letter-spacing: .12em; color: #777682;
-    font-weight: 600; margin: 20px 8px 8px 8px;
+    font-size: 10.5px; letter-spacing: .12em; color: #55555c;
+    font-weight: 700; margin: 16px 6px 8px 6px;
 }}
 .navitem {{
     display: flex; align-items: center; justify-content: space-between;
@@ -175,18 +214,24 @@ section[data-testid="stSidebar"] .st-key-nav_block button[kind="secondary"]:hove
     background: {SURFACE_ALT} !important;
     color: {TEXT} !important;
 }}
+section[data-testid="stSidebar"] .st-key-nav_block button[kind="secondary"] span[data-testid="stIconMaterial"] {{
+    color: {SUBTEXT} !important;
+}}
+/* Active nav button: soft orange pill, matching the original navitem.active look */
 section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] {{
-    background: rgba(244,61,61,.1) !important;
-    color: #B8202E !important;
-    border: 1px solid rgba(244,61,61,.16) !important;
+    background: rgba(255,90,31,0.14) !important;
+    color: {TEXT} !important;
+    border: 1px solid rgba(255,90,31,0.35) !important;
     box-shadow: none !important;
+}}
+section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] span[data-testid="stIconMaterial"] {{
+    color: {ORANGE} !important;
 }}
 
 /* ---------- Stream control card (sidebar) ---------- */
 .stream-card {{
-    margin-top: 22px; padding: 14px; border-radius: 14px;
-    background: {SURFACE}; border: 1px solid {BORDER};
-    box-shadow: 0 8px 24px rgba(31,35,45,.06);
+    margin-top: 22px; padding: 16px; border-radius: 14px;
+    background: {SURFACE_ALT}; border: 1px solid {BORDER};
 }}
 .stream-card .t {{
     font-weight: 700; font-size: 13px; color: {TEXT};
@@ -204,28 +249,18 @@ section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] {{
 }}
 
 /* Start/Stop buttons keep their own explicit colors (not theme-driven) */
-.st-key-stream_start button,
-.st-key-stream_stop button {{
+.st-key-stream_controls_block .stButton button {{
     width: 100%; border-radius: 9px !important; font-weight: 700 !important;
     font-size: 12.5px !important;
 }}
-.st-key-stream_start button {{
-    background: {ACCENT} !important; color: #FFFFFF !important; border: none !important;
+.st-key-stream_controls_block div[data-testid="column"]:nth-child(1) .stButton button {{
+    background: {ORANGE} !important; color: #150800 !important; border: none !important;
 }}
-.st-key-stream_start button:hover {{
-    background: {ACCENT_SOFT} !important; color: #FFFFFF !important;
+.st-key-stream_controls_block div[data-testid="column"]:nth-child(1) .stButton button:hover {{
+    background: {ORANGE_SOFT} !important; color: #150800 !important;
 }}
-.st-key-stream_stop button {{
-    background: #FFFFFF !important; color: {TEXT} !important;
-    border: 1px solid {BORDER} !important;
-}}
-.st-key-reset_stream button {{
-    background: transparent !important; color: {SUBTEXT} !important;
-    border: 1px solid transparent !important; font-size: 12px !important;
-}}
-.st-key-reset_stream button:hover {{
-    background: rgba(0,0,0,.04) !important; color: {TEXT} !important;
-    border-color: rgba(0,0,0,.05) !important;
+.st-key-stream_controls_block div[data-testid="column"]:nth-child(2) .stButton button {{
+    background: transparent !important; color: {SUBTEXT} !important; border: 1px solid {BORDER} !important;
 }}
 
 /* ---------- Topbar ---------- */
@@ -235,54 +270,61 @@ section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] {{
 }}
 .crumb {{ font-size: 13px; color: {SUBTEXT}; display: flex; align-items: center; gap: 8px; }}
 .crumb b {{ color: {TEXT}; font-weight: 600; }}
+.top-actions {{ display: flex; align-items: center; gap: 10px; }}
+.icon-chip {{
+    width: 34px; height: 34px; border-radius: 10px; background: {SURFACE_ALT};
+    border: 1px solid {BORDER}; display: flex; align-items: center; justify-content: center;
+    color: {SUBTEXT};
+}}
+.avatar-chip {{
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(140deg, {ORANGE}, #C23F00);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 13px;
+}}
 .live-chip {{
     display: flex; align-items: center; gap: 7px;
-    background: {SURFACE}; border: 1px solid {BORDER};
-    border-radius: 20px; padding: 7px 12px; font-size: 12px; font-weight: 600; color: {TEXT};
-    box-shadow: 0 3px 12px rgba(31,35,45,.04);
-}}
-.notice {{
-    margin-top: 10px; padding: 12px 14px; border-radius: 12px;
-    background: {SURFACE}; border: 1px solid {BORDER}; color: {SUBTEXT};
-    font-size: 13px;
-}}
-.notice-alert {{
-    background: #FFF2F1; border-color: rgba(200,50,50,.18); color: #A52A2A;
+    background: {SURFACE_ALT}; border: 1px solid {BORDER}; border-radius: 10px;
+    padding: 8px 14px; font-size: 12.5px; font-weight: 700; color: {TEXT};
 }}
 
 /* ---------- Page header ---------- */
 .page-title {{
-    font-size: 30px; font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 700;
     letter-spacing: -0.02em; margin-bottom: 2px;
 }}
 .page-sub {{ color: {SUBTEXT}; font-size: 13.5px; }}
 
 /* ---------- Generic card ---------- */
 .card {{
-    background: {SURFACE}; border: 1px solid #ECECF0; border-radius: 18px;
+    background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 16px;
     padding: 20px 22px;
-    box-shadow: 0 8px 24px rgba(31,35,45,.07);
 }}
-.card-title {{ font-weight: 700; font-size: 15px; color: {TEXT}; }}
+.card-title {{ font-weight: 700; font-size: 15px; color: {TEXT}; display: flex; align-items: center; gap: 8px; }}
 .card-caption {{ font-size: 11.5px; color: {SUBTEXT}; margin-top: 1px; }}
 
 /* ---------- KPI cards ---------- */
 .kpi {{
     border-radius: 16px; padding: 20px 22px; position: relative;
-    border: 1px solid #ECECF0; background: {SURFACE};
-    min-height: 172px; box-shadow: 0 8px 24px rgba(31,35,45,.07);
+    border: 1px solid {BORDER}; background: {SURFACE}; min-height: 172px;
     display: flex; flex-direction: column; justify-content: space-between;
 }}
 .kpi.hero {{
-    background: linear-gradient(145deg, #F4433D, #D92F3B);
-    border: 1px solid rgba(195,34,48,.15);
-    box-shadow: 0 14px 28px -16px rgba(220,48,57,.48);
+    background: linear-gradient(150deg, #FF5A1F 0%, #E4460D 55%, #B33500 100%);
+    border: none; box-shadow: 0 18px 40px -18px rgba(255,90,31,0.55);
 }}
 .kpi.alertcard {{
-    background: #FFF2F1;
-    border: 1px solid rgba(200,50,50,.18);
+    background: linear-gradient(150deg, #3A1220 0%, #2A0D18 100%);
+    border: 1px solid rgba(247,106,106,0.3);
 }}
-.kpi-label {{ font-weight: 700; font-size: 13px; color: {TEXT}; }}
+.kpi-top {{ display: flex; align-items: center; justify-content: space-between; }}
+.kpi-icon {{
+    width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center;
+    justify-content: center; background: {SURFACE_ALT}; color: {ORANGE};
+}}
+.kpi.hero .kpi-icon {{ background: rgba(255,255,255,0.18); color: #fff; }}
+.kpi.alertcard .kpi-icon {{ background: rgba(247,106,106,0.18); color: {RED}; }}
+.kpi-label {{ font-weight: 700; font-size: 13px; margin-top: 12px; color: {TEXT}; }}
 .kpi.hero .kpi-label {{ color: #fff; }}
 .kpi-sub {{ font-size: 11.5px; color: {SUBTEXT}; margin-top: 1px; }}
 .kpi.hero .kpi-sub {{ color: rgba(255,255,255,0.75); }}
@@ -292,9 +334,11 @@ section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] {{
 .trend {{ font-size: 11.5px; font-weight: 700; display: flex; align-items: center; gap: 3px; }}
 .trend.pos {{ color: {GREEN}; }}
 .trend.neg {{ color: {RED}; }}
-.kpi.hero .trend.pos {{ color: rgba(255,255,255,.9); }}
+.kpi.hero .trend.pos {{ color: #D9FFEE; }}
 .kpi-link {{ font-size: 12px; font-weight: 600; color: {SUBTEXT}; }}
 .kpi.hero .kpi-link {{ color: rgba(255,255,255,0.85); }}
+.kpi-dots {{ color: {SUBTEXT}; }}
+.kpi.hero .kpi-dots {{ color: rgba(255,255,255,0.7); }}
 
 /* ---------- Table ---------- */
 .feed-wrap {{
@@ -335,33 +379,26 @@ section[data-testid="stSidebar"] .st-key-nav_block button[kind="primary"] {{
 .factor-row:last-child {{ border-bottom: none; }}
 .factor-name {{ color: {TEXT}; font-weight: 600; }}
 .factor-dir {{ color: {SUBTEXT}; font-size: 12px; }}
-.factor-val {{ font-weight: 700; }}
+.factor-val {{ font-family: 'Space Grotesk', sans-serif; font-weight: 700; }}
 .factor-val.up {{ color: {RED}; }}
 .factor-val.down {{ color: {GREEN}; }}
 
 /* ---------- Streamlit widget restyle ---------- */
 div[data-baseweb="select"] > div {{
-    background: #FFFFFF !important;
-    border: 1px solid {BORDER} !important;
+    background: {SURFACE_ALT} !important; border: 1px solid {BORDER} !important;
     border-radius: 10px !important; color: {TEXT} !important; font-size: 13px !important;
 }}
 [data-testid="stMetricValue"] {{ color: {TEXT}; }}
 div[role="radiogroup"] label {{ color: {SUBTEXT} !important; }}
-.stSlider label {{ color: {SUBTEXT} !important; font-size: 12px !important; }}
-[data-testid="stAlert"] {{
-    background: #FFF2F1 !important;
-    border: 1px solid rgba(200,50,50,.18) !important;
-    border-radius: 12px;
-    color: {TEXT} !important;
-}}
+.stSlider label {{ color: {SUBTEXT} !important; font-size: 12.5px !important; }}
+[data-testid="stAlert"] {{ border-radius: 10px; }}
 hr {{ border-color: {BORDER}; }}
 
-/* ---------- Native bordered containers styled as white cards ---------- */
+/* ---------- Native bordered containers styled as Orbit "cards" ---------- */
 div[data-testid="stVerticalBlockBorderWrapper"] {{
     background: {SURFACE} !important;
-    border: 1px solid #ECECF0 !important;
-    border-radius: 18px !important;
-    box-shadow: 0 8px 24px rgba(31,35,45,.07);
+    border: 1px solid {BORDER} !important;
+    border-radius: 16px !important;
 }}
 div[data-testid="stVerticalBlockBorderWrapper"] > div {{
     border-radius: 16px !important;
@@ -498,7 +535,8 @@ def process_batch(batch_size):
 with st.sidebar:
     st.markdown(f"""
     <div class="brand">
-        <div class="brand-name">AegisWall</div>
+        <div class="brand-mark">{icon('shield')}</div>
+        <div><div class="brand-name">AegisWall</div><div class="brand-sub">Risk operations</div></div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -507,13 +545,19 @@ with st.sidebar:
     # splitting a raw <div> across two st.markdown() calls, which does NOT
     # actually nest the buttons inside it (each st.markdown() is rendered
     # as its own isolated HTML fragment) and silently breaks CSS scoping.
-    NAV_ITEMS = ["Dashboard", "Live Feed", "Model Insights", "Reports"]
+    NAV_ITEMS = [
+        ("Dashboard", "space_dashboard"),
+        ("Live Feed", "bolt"),
+        ("Model Insights", "track_changes"),
+        ("Reports", "description"),
+    ]
 
     with st.container(key="nav_block"):
-        for label in NAV_ITEMS:
+        for label, mat_icon in NAV_ITEMS:
             is_active = st.session_state.active_view == label
             if st.button(
                 label,
+                icon=f":material/{mat_icon}:",
                 key=f"nav_{label}",
                 use_container_width=True,
                 type="primary" if is_active else "secondary",
@@ -521,34 +565,34 @@ with st.sidebar:
                 st.session_state.active_view = label
                 st.rerun()
 
-    st.markdown('<div class="nav-section-label">DATA</div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-section-label">DATA SOURCE</div>', unsafe_allow_html=True)
     st.markdown(f"""
-    <div class="navitem"><div class="left"><span>Held-out test set</span></div>
-    <span class="navbadge">Demo</span></div>
+    <div class="navitem"><div class="left">{icon('database')}<span>Held-out test set</span></div>
+    <span class="navbadge live">Simulated</span></div>
     """, unsafe_allow_html=True)
 
     # ---- Functional Stream Controls (logic unchanged) ----
     st.markdown(f"""
     <div class="stream-card">
-        <div class="t">Stream settings</div>
-        <div class="d">Preview model scores using the held-out test set.</div>
+        <div class="t">{icon('sliders')} Stream Controls</div>
+        <div class="d">Simulates a live transaction feed over the held-out test set.</div>
     </div>
     """, unsafe_allow_html=True)
 
-    speed = st.slider("Transactions per update", 1, 20, 5)
-    interval = st.slider("Update interval (seconds)", 1, 5, 2)
+    speed = st.slider("Transactions per batch", 1, 20, 5)
+    interval = st.slider("Refresh interval (seconds)", 1, 5, 2)
 
     with st.container(key="stream_controls_block"):
         col1, col2 = st.columns(2)
-        start_btn = col1.button("Start", key="stream_start", use_container_width=True)
-        stop_btn = col2.button("Stop", key="stream_stop", use_container_width=True)
+        start_btn = col1.button("Start", use_container_width=True)
+        stop_btn = col2.button("Stop", use_container_width=True)
 
     if start_btn:
         st.session_state.streaming = True
     if stop_btn:
         st.session_state.streaming = False
 
-    reset_btn = st.button("Start over", key="reset_stream", use_container_width=True)
+    reset_btn = st.button("Reset Stream", use_container_width=True)
     if reset_btn:
         st.session_state.stream_position = 0
         st.session_state.transaction_log = st.session_state.transaction_log.iloc[0:0]
@@ -586,8 +630,14 @@ def render_dashboard():
     live_dotclass = "on" if st.session_state.streaming else "off"
     st.markdown(f"""
     <div class="topbar">
-        <div class="crumb">AegisWall <b>/</b> <b>{view}</b></div>
-        <div class="live-chip"><span class="status-dot {live_dotclass}"></span>{live_label}</div>
+        <div class="crumb">AegisWall {icon('arrow')} <b>{view}</b></div>
+        <div class="top-actions">
+            <div class="icon-chip">{icon('search')}</div>
+            <div class="icon-chip">{icon('bell')}</div>
+            <div class="icon-chip">{icon('refresh')}</div>
+            <div class="live-chip"><span class="status-dot {live_dotclass}"></span>{live_label}</div>
+            <div class="avatar-chip">S</div>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -595,16 +645,16 @@ def render_dashboard():
     # PAGE HEADER
     # ============================================================================
     PAGE_SUBTITLES = {
-        "Dashboard": "Monitor a simulated transaction stream and review model decisions.",
-        "Live Feed": "Recent transactions scored in this session.",
-        "Model Insights": "Review detection trends and the factors behind flagged activity.",
-        "Reports": "Export this session for further review.",
+        "Dashboard": "Real-time risk scoring over a simulated transaction stream, powered by XGBoost with SHAP-based explainability.",
+        "Live Feed": "Every transaction scored so far, most recent first.",
+        "Model Insights": "Rolling fraud-rate trend and SHAP explanations for flagged transactions.",
+        "Reports": "Download the current session's transaction log and summary report.",
     }
     PAGE_TITLES = {
-        "Dashboard": "Transaction monitor",
-        "Live Feed": "Transaction feed",
+        "Dashboard": "Live Transaction Monitor",
+        "Live Feed": "Live Transaction Feed",
         "Model Insights": "Model Insights",
-        "Reports": "Session reports",
+        "Reports": "Reports",
     }
 
     st.markdown(f'<div class="page-title">{PAGE_TITLES[view]}</div>', unsafe_allow_html=True)
@@ -628,11 +678,16 @@ def render_dashboard():
     with k1:
         st.markdown(f"""
         <div class="kpi hero">
-            <div class="kpi-label">Transactions scored</div>
-            <div class="kpi-sub">This session</div>
+            <div class="kpi-top">
+                <div class="kpi-icon">{icon('activity')}</div>
+                <div class="kpi-dots">{icon('dots')}</div>
+            </div>
+            <div class="kpi-label">Transactions Processed</div>
+            <div class="kpi-sub">Total scored this session</div>
             <div class="kpi-value display-num">{n_processed:,}</div>
             <div class="kpi-foot">
-                <div class="trend pos">{live_label}</div>
+                <div class="trend pos">{icon('up')} {live_label}</div>
+                <div class="kpi-link">Live Feed {icon('arrow')}</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -641,11 +696,15 @@ def render_dashboard():
         alert_cls = "kpi alertcard" if n_flagged > 0 else "kpi"
         st.markdown(f"""
         <div class="{alert_cls}">
-            <div class="kpi-label">Flagged transactions</div>
-            <div class="kpi-sub">Above the risk threshold</div>
+            <div class="kpi-top">
+                <div class="kpi-icon">{icon('alert')}</div>
+                <div class="kpi-dots">{icon('dots')}</div>
+            </div>
+            <div class="kpi-label">Flagged as Fraud</div>
+            <div class="kpi-sub">Predicted positive by model</div>
             <div class="kpi-value display-num">{n_flagged:,}</div>
             <div class="kpi-foot">
-                <div class="trend neg">High-risk activity</div>
+                <div class="trend neg">{icon('alert')} Risk events</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -653,11 +712,15 @@ def render_dashboard():
     with k3:
         st.markdown(f"""
         <div class="kpi">
-            <div class="kpi-label">Flag rate</div>
-            <div class="kpi-sub">Share flagged by the model</div>
+            <div class="kpi-top">
+                <div class="kpi-icon">{icon('shield-line')}</div>
+                <div class="kpi-dots">{icon('dots')}</div>
+            </div>
+            <div class="kpi-label">Live Fraud Rate</div>
+            <div class="kpi-sub">Share of flagged transactions</div>
             <div class="kpi-value display-num">{fraud_rate:.2f}%</div>
             <div class="kpi-foot">
-                <div class="kpi-link">Risk threshold {RISK_THRESHOLD:.0%}</div>
+                <div class="kpi-link">Threshold {RISK_THRESHOLD:.0%}</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -666,8 +729,12 @@ def render_dashboard():
         recall_display = f"{recall_val:.1f}%" if recall_val is not None else "N/A"
         st.markdown(f"""
         <div class="kpi">
-            <div class="kpi-label">Fraud recall</div>
-            <div class="kpi-sub">Actual fraud caught so far</div>
+            <div class="kpi-top">
+                <div class="kpi-icon">{icon('target')}</div>
+                <div class="kpi-dots">{icon('dots')}</div>
+            </div>
+            <div class="kpi-label">Detection Recall (so far)</div>
+            <div class="kpi-sub">Actual fraud cases correctly caught</div>
             <div class="kpi-value display-num">{recall_display}</div>
             <div class="kpi-foot">
                 <div class="kpi-link">Champion: XGBoost</div>
@@ -685,8 +752,8 @@ def render_dashboard():
             '<div class="card" style="margin-bottom:0;">'
             '<div style="display:flex; align-items:flex-start; justify-content:space-between;">'
             '<div>'
-            '<div class="card-title">Recent transactions</div>'
-            '<div class="card-caption">Latest scores first</div>'
+            f'<div class="card-title">{icon("activity", ORANGE)} Live Transaction Feed</div>'
+            '<div class="card-caption">Most recent scored transactions, newest first</div>'
             '</div>'
             f'<span class="navbadge">{min(len(log), 15)} of {len(log)} shown</span>'
             '</div>'
@@ -713,10 +780,7 @@ def render_dashboard():
         else:
             full_html = header_html + '</div>'
             st.markdown(full_html, unsafe_allow_html=True)
-            st.markdown(
-                '<div class="notice">Press Start in the sidebar to begin simulating live transactions.</div>',
-                unsafe_allow_html=True,
-            )
+            st.info("Press Start in the sidebar to begin simulating live transactions.")
 
         st.write("")
 
@@ -729,8 +793,8 @@ def render_dashboard():
         with c1:
             with st.container(border=True):
                 st.markdown(
-                    '<div class="card-title">Flag rate over time</div>'
-                    '<div class="card-caption">Rolling share of transactions flagged by the model</div>',
+                    f'<div class="card-title">{icon("target", ORANGE)} Rolling Fraud Detection Rate</div>'
+                    '<div class="card-caption">Rolling average of flagged transactions over time</div>',
                     unsafe_allow_html=True,
                 )
                 st.write("")
@@ -748,9 +812,9 @@ def render_dashboard():
                         x=log_indexed["transaction_number"],
                         y=log_indexed["rolling_fraud_rate"],
                         mode="lines",
-                        line=dict(color=ACCENT, width=2.4, shape="spline"),
+                        line=dict(color=ORANGE, width=2.4, shape="spline"),
                         fill="tozeroy",
-                        fillcolor="rgba(244,61,61,0.12)",
+                        fillcolor="rgba(255,90,31,0.12)",
                         hovertemplate="Txn #%{x}: %{y:.2f}%<extra></extra>",
                     ))
                     fig.update_layout(
@@ -771,8 +835,8 @@ def render_dashboard():
         with c2:
             with st.container(border=True):
                 st.markdown(
-                    '<div class="card-title">Why this transaction was flagged</div>'
-                    '<div class="card-caption">Factors behind the latest high-risk score</div>',
+                    f'<div class="card-title">{icon("eye", ORANGE)} Why Was This Flagged?</div>'
+                    '<div class="card-caption">SHAP explanation for the most recently flagged transaction</div>',
                     unsafe_allow_html=True,
                 )
                 st.write("")
@@ -784,12 +848,9 @@ def render_dashboard():
                         latest_flagged = recent_fraud.iloc[-1]
                         txn_idx = latest_flagged["index"]
 
-                        st.markdown(
-                            '<div class="notice notice-alert">'
-                            f"Transaction {txn_idx} flagged with "
+                        st.warning(
+                            f"Transaction `{txn_idx}` flagged with "
                             f"{latest_flagged['fraud_probability']:.2%} fraud probability."
-                            '</div>',
-                            unsafe_allow_html=True,
                         )
 
                         txn_data = X_stream.loc[[txn_idx]]
@@ -846,7 +907,7 @@ def render_dashboard():
                                 data=txn_data.iloc[0].values,
                                 feature_names=txn_data.columns.tolist(),
                             )
-                            plt.style.use("default")
+                            plt.style.use("dark_background")
                             fig = plt.figure(figsize=(8, 4.5))
                             fig.patch.set_facecolor(SURFACE)
                             shap.plots.waterfall(explanation, show=False)
@@ -864,17 +925,14 @@ def render_dashboard():
     if view == "Reports":
         with st.container(border=True):
             st.markdown(
-                '<div class="card-title">Session reports</div>'
-                '<div class="card-caption">Export this session for offline review</div>',
+                f'<div class="card-title">{icon("file", ORANGE)} Session Reports</div>'
+                '<div class="card-caption">Export the current streaming session for offline review</div>',
                 unsafe_allow_html=True,
             )
             st.write("")
 
             if len(log) == 0:
-                st.markdown(
-                    '<div class="notice">Start the stream in the sidebar to generate a report.</div>',
-                    unsafe_allow_html=True,
-                )
+                st.info("Start the stream in the sidebar to generate a report.")
             else:
                 generated_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
